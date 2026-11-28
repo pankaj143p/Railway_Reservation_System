@@ -51,6 +51,7 @@ logs
 # Spring Boot
 application.properties
 application-*.properties
+!**/application-docker.properties
 application.yml
 application-*.yml
 **/application.properties
@@ -93,3 +94,6 @@ azure-pipelines.yml
 .azure/
 azure-webapp-publish-settings
 *.PublishSettings
+
+
+.env.readiness

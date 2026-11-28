@@ -1,0 +1,10 @@
+
+.git
+.idea
+.vscode
+.DS_Store
+*.iml
+*.log
+target
+.env
+.env.*

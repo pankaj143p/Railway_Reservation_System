@@ -1,3 +1,4 @@
+
 package com.microservices.config;
 
 import lombok.AllArgsConstructor;
@@ -29,16 +30,33 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/users/register",
-                                "/api/users/login", "/api/users/forgot-password", "/api/users/reset-password").permitAll()
-                        .requestMatchers("/api/users/**").hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
+                        // Allow Docker and application health checks
+                        .requestMatchers("/actuator/health/**").permitAll()
+
+                        // Public authentication endpoints
+                        .requestMatchers(
+                                "/api/users/register",
+                                "/api/users/login",
+                                "/api/users/forgot-password",
+                                "/api/users/reset-password"
+                        ).permitAll()
+
+                        // User API authorization
+                        .requestMatchers("/api/users/**")
+                        .hasAnyAuthority("ROLE_USER", "ROLE_ADMIN")
+
+                        // All other endpoints require admin authority
                         .anyRequest().hasAuthority("ROLE_ADMIN")
                 )
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                );
 
-        http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(
+                jwtAuthFilter,
+                UsernamePasswordAuthenticationFilter.class
+        );
 
         return http.build();
     }
-  
 }

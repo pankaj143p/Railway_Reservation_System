@@ -1,0 +1,102 @@
+name: User Service Container Validation
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Microservices/user-service/**"
+      - "eureka-server/**"
+      - "docker-compose.readiness.yml"
+      - ".github/workflows/user-service-container-validation.yml"
+  pull_request:
+    paths:
+      - "Microservices/user-service/**"
+      - "eureka-server/**"
+      - "docker-compose.readiness.yml"
+      - ".github/workflows/user-service-container-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  container-validation:
+    name: Build and validate containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate temporary test credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          DB_PASSWORD="$(openssl rand -hex 16)"
+          MYSQL_ROOT_PASSWORD="$(openssl rand -hex 16)"
+          JWT_SECRET="$(openssl rand -hex 32)"
+
+          {
+            echo "DB_NAME=user_db"
+            echo "DB_USERNAME=user_service"
+            echo "DB_PASSWORD=${DB_PASSWORD}"
+            echo "MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}"
+            echo "JWT_SECRET=${JWT_SECRET}"
+            echo "APP_URL=http://localhost:5173"
+            echo "MAIL_HOST=smtp.gmail.com"
+            echo "MAIL_PORT=587"
+            echo "MAIL_USERNAME="
+            echo "MAIL_PASSWORD="
+          } > .env.readiness
+
+      - name: Validate Compose configuration
+        run: |
+          docker compose \
+            --env-file .env.readiness \
+            -f docker-compose.readiness.yml config --quiet
+
+      - name: Build and start services
+        run: |
+          docker compose \
+            --env-file .env.readiness \
+            -f docker-compose.readiness.yml \
+            up -d --build --wait --wait-timeout 180
+
+      - name: Validate application health
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused \
+            http://localhost:5001/actuator/health
+
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused \
+            http://localhost:5001/actuator/health/readiness
+
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused \
+            http://localhost:5001/actuator/health/liveness
+
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused \
+            http://localhost:6010/
+
+      - name: Show container status
+        if: always()
+        run: |
+          docker compose \
+            --env-file .env.readiness \
+            -f docker-compose.readiness.yml ps
+
+      - name: Collect logs on failure
+        if: failure()
+        run: |
+          docker compose \
+            --env-file .env.readiness \
+            -f docker-compose.readiness.yml logs --no-color
+
+      - name: Stop containers and remove test volumes
+        if: always()
+        run: |
+          docker compose \
+            --env-file .env.readiness \
+            -f docker-compose.readiness.yml down -v

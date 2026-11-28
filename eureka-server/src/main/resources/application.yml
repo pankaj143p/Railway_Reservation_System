@@ -1,6 +1,8 @@
+
 spring:
   application:
     name: eureka-server
+
 server:
   port: 6010
 
@@ -8,15 +10,10 @@ eureka:
   client:
     register-with-eureka: false
     fetch-registry: false
-    service-url:
-      defaultZone: http://localhost:6010/eureka/
   server:
-    enable-self-preservation: false  # Disable in development
+    enable-self-preservation: false
     eviction-interval-timer-in-ms: 5000
     renewal-percent-threshold: 0.49
-  instance:
-    hostname: localhost
-    prefer-ip-address: true
 
 management:
   endpoints:
@@ -29,6 +26,6 @@ management:
 
 logging:
   level:
-    com.netflix.eureka: INFO  # Changed from OFF to see registration logs
+    com.netflix.eureka: INFO
     com.netflix.discovery: INFO
-    org.springframework.web: DEBUG
+    org.springframework.web: INFO

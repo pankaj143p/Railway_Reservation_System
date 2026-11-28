@@ -1,0 +1,58 @@
+
+name: railway-readiness
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-user_db}
+      MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME in .env.readiness}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.readiness}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env.readiness}
+    volumes:
+      - mysql-readiness-data:/var/lib/mysql
+
+    healthcheck:
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  eureka-server:
+    build:
+      context: ./eureka-server
+    image: railway-eureka-server:local
+    ports:
+      - "6010:6010"
+    restart: unless-stopped
+
+  user-service:
+    build:
+      context: ./Microservices/user-service
+    image: railway-user-service:local
+    ports:
+      - "5001:5001"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-user_db}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env.readiness}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.readiness}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env.readiness}
+      APP_URL: ${APP_URL:-http://localhost:5173}
+      EUREKA_URL: http://eureka-server:6010/eureka
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-readiness-data:
